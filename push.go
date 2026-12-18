@@ -169,7 +169,9 @@ func (inv *Inventory) realiseNixPaths(ctx context.Context, store string, paths .
 	case `ssh`, `ssh-ng`:
 		hostname := u.Hostname()
 		command := make([]string, 0, len(paths)+8)
-		command = append(command, `nix-store`, `--realise`)
+		// A failed substitution leaves a negative narinfo cache entry behind (default TTL one hour) that would make
+		// every retry fail without asking the substituter again; ignore it so a re-run can recover.
+		command = append(command, `nix-store`, `--option`, `narinfo-cache-negative-ttl`, `0`, `--realise`)
 		command = append(command, paths...)
 		inform(ctx, `trying ssh %v %v`, hostname, strings.Join(command, " "))
 
