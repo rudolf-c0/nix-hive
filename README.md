@@ -48,6 +48,9 @@ the internet.  Nix-Hive is smart enough to identify that Portico is targeted twi
 wildcard, and will only deploy to it once.  It will also push the web system to Portico first, so it is available to the
 web instances, which use Portico as a store.
 
+`deploy` and `push` require at least one pattern, so targeting every instance has to be asked for with `'*'`.  Use
+`--exclude` (`-X`) to leave out instances by name, system or tag, such as `nix-hive deploy -X 'www*' '*'`.
+
 In response, Nix-Hive will:
 
 - Build each of the systems required by the targeted instances.  In our example, that is "portico" and "www"
@@ -94,7 +97,14 @@ Nix-Hive can construct an SSH configuration from information in the `hive.nix` a
 with the `nix-hive ssh` and `nix-hive scp` subcommands.  This configuration will extend your own `.ssh/config` and
 `.ssh/known_hosts`.
 
-You can also use `nix-hive run` to run a command on multiple instances.
+You can also use `nix-hive run` to run a command on multiple instances.  Everything before `--` is an instance pattern,
+and everything after it is the command:
+
+```
+nix-hive run portico 'www*' -- systemctl --failed
+```
+
+Without `--`, the first argument is the only instance pattern and the rest is the command.
 
 ## Nix Channels
 

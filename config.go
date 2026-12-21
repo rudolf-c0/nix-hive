@@ -21,7 +21,7 @@ func init() {
 	rf.StringVar(
 		&no, `no`, ``, `List of steps to skip if previously complete, separated by ","`)
 	rf.StringArrayVarP(
-		&skipGlobs, `exclude`, `X`, nil, `Glob expressions matching systems to skip even if listed elsewhere on the command line`)
+		&skipGlobs, `exclude`, `X`, nil, `Glob expressions matching systems or, for deploy and push, instances to skip even if listed elsewhere on the command line`)
 
 }
 
@@ -194,9 +194,10 @@ func (inv *Inventory) matchSystems(patterns ...string) ([]string, error) {
 	return matchPatterns(patterns, skipGlobs, rows...)
 }
 
-// matchInstances identifies unique instances that match the provided patterns.  If no patterns are provided, then
-// each instance is returned; deploy and push reject an empty pattern list before calling this.
-func (inv *Inventory) matchInstances(patterns ...string) ([]string, error) {
+// matchInstances identifies unique instances that match the provided patterns, leaving out any whose name, system or
+// tags match an exclude pattern.  If no patterns are provided, then each instance is returned; deploy, push and run
+// reject an empty pattern list before calling this.
+func (inv *Inventory) matchInstances(exclude []string, patterns ...string) ([]string, error) {
 	rows := make([][]string, 0, len(inv.Instances))
 	for name, cfg := range inv.Instances {
 		row := make([]string, 2+len(cfg.Tags))
@@ -205,7 +206,7 @@ func (inv *Inventory) matchInstances(patterns ...string) ([]string, error) {
 		copy(row[2:], cfg.Tags)
 		rows = append(rows, row)
 	}
-	return matchPatterns(patterns, nil, rows...)
+	return matchPatterns(patterns, exclude, rows...)
 }
 
 func (inv *Inventory) systemPaths(system string) []string {
@@ -241,6 +242,17 @@ type System struct {
 	ResultDrv string `json:"derivation,omitempty"`
 }
 
+// anyItemMatch reports whether any item in a row matches any of the patterns.
+func anyItemMatch(row []string, patterns []string) (found bool, err error) {
+	for _, item := range row {
+		found, err = anyMatch(item, patterns)
+		if found || err != nil {
+			return found, err
+		}
+	}
+	return false, nil
+}
+
 func anyMatch(target string, patterns []string) (found bool, err error) {
 	for _, pattern := range patterns {
 		if match, err := path.Match(pattern, target); err != nil {
@@ -253,7 +265,8 @@ func anyMatch(target string, patterns []string) (found bool, err error) {
 }
 
 // matchPatterns searches rows for items that match a set of patterns, returning the first item in each row for hit,
-// in the order that they occur.  matchPatterns is inherently slow, since it assumes the patterns are globs and uses
+// in the order that they occur.  A row is left out if any of its items match a negative pattern, and a pattern with no
+// hits is an error.  matchPatterns is inherently slow, since it assumes the patterns are globs and uses
 // path.Match -- faster behavior would be achieved by using a regex.
 //
 // IOW, this is O(n*m*o) and might need remedation for more than a thousand rows or a few patterns.
@@ -279,7 +292,7 @@ func matchPatterns(patterns []string, negPatterns []string, rows ...[]string) (h
 				if _, dup := added[name]; dup {
 					continue
 				}
-				if negMatch, err := anyMatch(name, negPatterns); err != nil {
+				if negMatch, err := anyItemMatch(row, negPatterns); err != nil {
 					return nil, err
 				} else if negMatch {
 					continue

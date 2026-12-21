@@ -37,7 +37,7 @@ At least one instance pattern is required; pass '*' to push to every instance.`,
 
 func runPush(cmd *cobra.Command, args []string) error {
 	ctx := cmd.Context()
-	instances, err := inv.matchInstances(args...)
+	instances, err := inv.matchInstances(skipGlobs, args...)
 	if err != nil {
 		return err
 	}

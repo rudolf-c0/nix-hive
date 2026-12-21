@@ -37,7 +37,7 @@ func requireInstancePatterns(cmd *cobra.Command, args []string) error {
 
 func runDeploy(cmd *cobra.Command, args []string) error {
 	ctx := cmd.Context()
-	instances, err := inv.matchInstances(args...)
+	instances, err := inv.matchInstances(skipGlobs, args...)
 	if err != nil {
 		return err
 	}
